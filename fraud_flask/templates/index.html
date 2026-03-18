@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FraudShield · Detection System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;600&display=swap"
+    rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #060810;
+      --surface: #0d1117;
+      --card: #111827;
+      --border: #1e2d3d;
+      --accent: #00e5ff;
+      --accent2: #ff3d71;
+      --safe: #00e096;
+      --warn: #ff3d71;
+      --text: #cdd9e5;
+      --muted: #4d6275;
+      --glow: rgba(0, 229, 255, 0.18);
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── GRID BACKGROUND ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0, 229, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 229, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── LAYOUT ── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* ── HEADER ── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.5rem 2rem;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: rgba(13, 17, 23, 0.8);
+      backdrop-filter: blur(12px);
+      margin-bottom: 2.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #006aff);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      box-shadow: 0 0 20px rgba(0, 229, 255, 0.3);
+    }
+
+    .logo-text {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #fff;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .status-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.3s;
+    }
+
+    .status-pill.ready {
+      border-color: var(--safe);
+      color: var(--safe);
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .status-pill.ready .status-dot {
+      background: var(--safe);
+      box-shadow: 0 0 6px var(--safe);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0.4
+      }
+    }
+
+    /* ── METRICS ROW ── */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .metric {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.2rem 1.5rem;
+      transition: border-color 0.3s;
+    }
+
+    .metric:hover {
+      border-color: var(--accent);
+    }
+
+    .metric-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      margin-bottom: 6px;
+    }
+
+    .metric-val {
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--accent);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    .metric-val.hidden {
+      color: var(--muted);
+    }
+
+    /* ── UPLOAD ZONE ── */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: 14px;
+      padding: 2.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: rgba(13, 17, 23, 0.5);
+      margin-bottom: 2rem;
+    }
+
+    .upload-zone:hover,
+    .upload-zone.drag {
+      border-color: var(--accent);
+      background: rgba(0, 229, 255, 0.04);
+    }
+
+    .upload-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .upload-title {
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: #fff;
+    }
+
+    .upload-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    #csv-input {
+      display: none;
+    }
+
+    /* ── MAIN GRID ── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 1.5rem;
+      align-items: start;
+    }
+
+    /* ── CARD ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 1.8rem;
+    }
+
+    .card-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 3px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.8rem;
+      margin-bottom: 1.4rem;
+    }
+
+    /* ── FORM FIELDS ── */
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .field input {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      outline: none;
+    }
+
+    .field input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0, 229, 255, 0.1);
+    }
+
+    .v-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.7rem;
+      margin-bottom: 1.2rem;
+    }
+
+    /* Quick paste */
+    .paste-area {
+      background: #0d1117;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+      width: 100%;
+      resize: vertical;
+      min-height: 60px;
+      outline: none;
+      transition: border-color 0.2s;
+      margin-bottom: 1rem;
+    }
+
+    .paste-area:focus {
+      border-color: var(--accent);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.88rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      letter-spacing: 0.5px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #060810;
+      width: 100%;
+      box-shadow: 0 0 24px rgba(0, 229, 255, 0.2);
+    }
+
+    .btn-primary:hover {
+      background: #33ecff;
+      box-shadow: 0 0 32px rgba(0, 229, 255, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      width: 100%;
+      margin-top: 0.6rem;
+    }
+
+    .btn-ghost:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── RESULT PANEL ── */
+    .result-panel {
+      border-radius: 14px;
+      padding: 1.6rem;
+      text-align: center;
+      margin-bottom: 1.2rem;
+      display: none;
+      animation: slideIn 0.4s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
+    .result-panel.safe {
+      background: rgba(0, 224, 150, 0.07);
+      border: 1px solid rgba(0, 224, 150, 0.35);
+    }
+
+    .result-panel.fraud {
+      background: rgba(255, 61, 113, 0.07);
+      border: 1px solid rgba(255, 61, 113, 0.35);
+    }
+
+    .result-emoji {
+      font-size: 2.6rem;
+    }
+
+    .result-label {
+      font-size: 1.3rem;
+      font-weight: 800;
+      margin: 8px 0 4px;
+      letter-spacing: -0.5px;
+    }
+
+    .result-panel.safe .result-label {
+      color: var(--safe);
+    }
+
+    .result-panel.fraud .result-label {
+      color: var(--warn);
+    }
+
+    .result-conf {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Probability bar */
+    .prob-bar-wrap {
+      margin: 1rem 0;
+    }
+
+    .prob-bar-label {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .prob-bar-track {
+      height: 8px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .prob-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.7s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    .prob-bar-fill.safe-fill {
+      background: linear-gradient(90deg, var(--safe), #00c97d);
+    }
+
+    .prob-bar-fill.fraud-fill {
+      background: linear-gradient(90deg, var(--warn), #ff6b9d);
+    }
+
+    /* ── SIDEBAR CARDS ── */
+    .side-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem;
+    }
+
+    /* Sample buttons */
+    .sample-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: all 0.2s;
+      margin-bottom: 0.6rem;
+    }
+
+    .sample-item:hover {
+      border-color: var(--accent);
+      background: rgba(0, 229, 255, 0.04);
+    }
+
+    .sample-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .sample-name {
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .sample-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      padding: 3px 9px;
+      border-radius: 20px;
+    }
+
+    .badge-fraud {
+      background: rgba(255, 61, 113, 0.15);
+      color: var(--warn);
+    }
+
+    .badge-legit {
+      background: rgba(0, 224, 150, 0.15);
+      color: var(--safe);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text);
+      display: none;
+      z-index: 999;
+      animation: slideIn 0.3s ease;
+    }
+
+    .toast.err {
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+
+    .toast.ok {
+      border-color: var(--safe);
+      color: var(--safe);
+    }
+
+    /* Loading spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(6, 8, 16, 0.3);
+      border-top-color: #060810;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Responsive */
+    @media(max-width: 900px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .metrics {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .v-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrapper">
+
+    <!-- HEADER -->
+    <header>
+      <div class="logo">
+        <div class="logo-icon">🛡️</div>
+        <div>
+          <div class="logo-text">FraudShield</div>
+          <div class="logo-sub">Credit Card Fraud Detection</div>
+        </div>
+      </div>
+      <div class="status-pill" id="status-pill">
+        <div class="status-dot"></div>
+        <span id="status-text">Awaiting Dataset</span>
+      </div>
+    </header>
+
+    <!-- METRICS -->
+    <div class="metrics">
+      <div class="metric">
+        <div class="metric-label">Train Accuracy</div>
+        <div class="metric-val hidden" id="m-train">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Test Accuracy</div>
+        <div class="metric-val hidden" id="m-test">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Fraud Cases</div>
+        <div class="metric-val hidden" id="m-fraud">—</div>
+      </div>
+      <div class="metric">
+        <div class="metric-label">Total Records</div>
+        <div class="metric-val hidden" id="m-total">—</div>
+      </div>
+    </div>
+
+    <!-- UPLOAD -->
+    <div class="upload-zone" id="upload-zone" onclick="document.getElementById('csv-input').click()">
+      <div class="upload-icon">📂</div>
+      <div class="upload-title">Drop creditcard.csv here or click to upload</div>
+      <div class="upload-sub">Kaggle Credit Card Fraud Detection Dataset · 30 features</div>
+      <input type="file" id="csv-input" accept=".csv" />
+    </div>
+
+    <!-- MAIN GRID -->
+    <div class="main-grid">
+
+      <!-- LEFT: INPUT FORM -->
+      <div class="card">
+        <div class="card-title">⚡ Transaction Analysis</div>
+
+        <!-- Quick paste -->
+        <div class="field" style="margin-bottom:1rem">
+          <label>Quick Paste (30 comma-separated values)</label>
+          <textarea class="paste-area" id="paste-input"
+            placeholder="406,-2.312,1.951,-1.609,3.997,-0.522,...,0"></textarea>
+        </div>
+        <button class="btn btn-ghost" onclick="parsePaste()" style="width:auto;padding:8px 18px;margin-bottom:1.5rem">⤵
+          Parse Values</button>
+
+        <div class="card-title" style="margin-top:0.5rem">Manual Entry</div>
+
+        <!-- Time + Amount -->
+        <div class="field-row">
+          <div class="field"><label>Time (sec)</label><input type="number" id="f-time" value="0" step="any" /></div>
+          <div class="field"><label>Amount ($)</label><input type="number" id="f-amount" value="0" step="any" min="0" />
+          </div>
+        </div>
+
+        <!-- V1–V28 -->
+        <div class="v-grid" id="v-grid"></div>
+
+        <!-- Predict btn -->
+        <button class="btn btn-primary" id="predict-btn" onclick="predict()">
+          <span id="btn-text">Run Fraud Analysis</span>
+        </button>
+      </div>
+
+      <!-- RIGHT: RESULTS + SAMPLES -->
+      <div class="side-col">
+
+        <!-- Result panel -->
+        <div class="card">
+          <div class="card-title">🎯 Result</div>
+          <div class="result-panel" id="result-panel">
+            <div class="result-emoji" id="result-emoji">—</div>
+            <div class="result-label" id="result-label">—</div>
+            <div class="result-conf" id="result-conf">—</div>
+            <div class="prob-bar-wrap">
+              <div class="prob-bar-label">
+                <span>Legitimate</span><span id="prob-legit-pct">—</span>
+              </div>
+              <div class="prob-bar-track">
+                <div class="prob-bar-fill safe-fill" id="bar-legit" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="prob-bar-wrap">
+              <div class="prob-bar-label">
+                <span>Fraudulent</span><span id="prob-fraud-pct">—</span>
+              </div>
+              <div class="prob-bar-track">
+                <div class="prob-bar-fill fraud-fill" id="bar-fraud" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+          <p id="result-placeholder"
+            style="font-family:'JetBrains Mono',monospace;font-size:0.78rem;color:var(--muted);text-align:center;padding:1.5rem 0">
+            Enter transaction features<br>and run analysis to see results.
+          </p>
+        </div>
+
+        <!-- Sample transactions -->
+        <div class="card">
+          <div class="card-title">🧪 Sample Transactions</div>
+          <div class="sample-item" onclick="loadSample('fraud')">
+            <div>
+              <div class="sample-name">Known Fraud</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted)">PCA features ·
+                Amount $0</div>
+            </div>
+            <span class="sample-badge badge-fraud">FRAUD</span>
+          </div>
+          <div class="sample-item" onclick="loadSample('legit1')">
+            <div>
+              <div class="sample-name">Legit Transaction A</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted)">Normal purchase ·
+                Amount $149.62</div>
+            </div>
+            <span class="sample-badge badge-legit">LEGIT</span>
+          </div>
+          <div class="sample-item" onclick="loadSample('legit2')">
+            <div>
+              <div class="sample-name">Legit Transaction B</div>
+              <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted)">Normal purchase ·
+                Amount $2.69</div>
+            </div>
+            <span class="sample-badge badge-legit">LEGIT</span>
+          </div>
+        </div>
+
+        <!-- Model info -->
+        <div class="card">
+          <div class="card-title">ℹ️ Model Info</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:0.75rem;line-height:1.9;color:var(--muted)">
+            Algorithm &nbsp;&nbsp;→ Logistic Regression<br>
+            Features &nbsp;&nbsp;&nbsp;→ Time · V1–V28 · Amount<br>
+            Balance &nbsp;&nbsp;&nbsp;&nbsp;→ Under-sampling<br>
+            Split &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;→ 80% train / 20% test<br>
+            Dataset &nbsp;&nbsp;&nbsp;&nbsp;→ Kaggle CC Fraud
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // ── Build V1–V28 inputs ──
+    const vGrid = document.getElementById('v-grid');
+    for (let i = 1; i <= 28; i++) {
+      vGrid.innerHTML += `
+    <div class="field">
+      <label>V${i}</label>
+      <input type="number" id="v${i}" value="0" step="any"/>
+    </div>`;
+    }
+
+    // ── Samples data ──
+    const SAMPLES = {
+      fraud: [406, -2.312226542, 1.95199201064158, -1.609850732, 3.9979055875468, -0.522187865, -1.426545319, -2.537387306, 1.39165724829804, -2.770089277, -2.772272145, 3.20203320709635, -2.899907388, -0.595221881, -4.289253782, 0.389724120274487, -1.14074718, -2.830055675, -0.016822468, 0.416955705037907, 0.126910559061474, 0.517232370861764, -0.035049369, -0.465211076, 0.320198198514526, 0.0445191674731724, 0.177839798284401, 0.261145002567677, -0.143275875, 0],
+      legit1: [0, -1.3598071336738, -0.0727811733098497, 2.53634673796914, 1.37815522427443, -0.338320769942518, 0.462387777762292, 0.239598554061257, 0.0986979012610507, 0.363786969611213, 0.0907941719789316, -0.551599533260813, -0.617800855762348, -0.991389847235408, -0.311169353699879, 1.46817697209427, -0.470400525259478, 0.207971241929242, 0.0257905801985591, 0.403992960255733, 0.251412098239705, -0.018306777944153, 0.277837575558899, -0.110473910188767, 0.0669280749146731, 0.128539358273528, -0.189114843888824, 0.133558376740387, -0.0210530534538215, 149.62],
+      legit2: [1, 1.19185711131486, 0.26615071205963, 0.16648011335321, 0.448154078460911, 0.0600176492822243, -0.0823608088155687, -0.0788029833323282, 0.0851016549148104, -0.255425128109186, -0.166974414004614, 1.61272666105479, 1.06523531137287, 0.48909501589608, -0.143772296441519, 0.635558093258208, 0.463917041022171, -0.114804663102346, -0.183361270123994, -0.145783041325259, -0.0690831352230203, -0.225775248033138, -0.638671952771851, 0.101288021253234, -0.339846475529127, 0.167170404418143, 0.125894532368176, -0.00898309914322813, 0.0147241691924927, 2.69],
+    };
+
+    function fillInputs(vals) {
+      document.getElementById('f-time').value = vals[0];
+      for (let i = 1; i <= 28; i++) document.getElementById('v' + i).value = vals[i];
+      document.getElementById('f-amount').value = vals[29];
+    }
+
+    function loadSample(key) {
+      fillInputs(SAMPLES[key]);
+      showToast('Sample loaded · click Run to predict', 'ok');
+    }
+
+    function parsePaste() {
+      const raw = document.getElementById('paste-input').value.trim();
+      if (!raw) return showToast('Paste area is empty', 'err');
+      const vals = raw.split(',').map(v => parseFloat(v.trim()));
+      if (vals.length !== 30 || vals.some(isNaN)) return showToast(`Expected 30 values, got ${vals.length}`, 'err');
+      fillInputs(vals);
+      showToast('Values parsed ✓', 'ok');
+    }
+
+    function getFeatures() {
+      const vals = [parseFloat(document.getElementById('f-time').value)];
+      for (let i = 1; i <= 28; i++) vals.push(parseFloat(document.getElementById('v' + i).value));
+      vals.push(parseFloat(document.getElementById('f-amount').value));
+      return vals;
+    }
+
+    async function predict() {
+      const btn = document.getElementById('predict-btn');
+      const text = document.getElementById('btn-text');
+      btn.disabled = true;
+      text.innerHTML = '<span class="spinner"></span> Analysing…';
+
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ features: getFeatures() }),
+        });
+        const d = await res.json();
+        if (d.error) { showToast(d.error, 'err'); return; }
+
+        const panel = document.getElementById('result-panel');
+        const ph = document.getElementById('result-placeholder');
+        panel.style.display = 'block';
+        ph.style.display = 'none';
+
+        if (d.prediction === 0) {
+          panel.className = 'result-panel safe';
+          document.getElementById('result-emoji').textContent = '✅';
+          document.getElementById('result-label').textContent = 'LEGITIMATE';
+        } else {
+          panel.className = 'result-panel fraud';
+          document.getElementById('result-emoji').textContent = '🚨';
+          document.getElementById('result-label').textContent = 'FRAUDULENT';
+        }
+        document.getElementById('result-conf').textContent = `Confidence: ${d.confidence}%`;
+        document.getElementById('prob-legit-pct').textContent = d.prob_legit + '%';
+        document.getElementById('prob-fraud-pct').textContent = d.prob_fraud + '%';
+        setTimeout(() => {
+          document.getElementById('bar-legit').style.width = d.prob_legit + '%';
+          document.getElementById('bar-fraud').style.width = d.prob_fraud + '%';
+        }, 50);
+
+      } catch (e) {
+        showToast('Server error: ' + e.message, 'err');
+      } finally {
+        btn.disabled = false;
+        text.textContent = 'Run Fraud Analysis';
+      }
+    }
+
+    // ── Upload ──
+    const zone = document.getElementById('upload-zone');
+    const input = document.getElementById('csv-input');
+
+    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+    zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+    zone.addEventListener('drop', e => {
+      e.preventDefault(); zone.classList.remove('drag');
+      const file = e.dataTransfer.files[0];
+      if (file) uploadFile(file);
+    });
+    input.addEventListener('change', () => { if (input.files[0]) uploadFile(input.files[0]); });
+
+    async function uploadFile(file) {
+      zone.querySelector('.upload-title').textContent = `Uploading ${file.name}…`;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await fetch('/upload', { method: 'POST', body: fd });
+        const d = await res.json();
+        if (d.error) { showToast(d.error, 'err'); return; }
+        setMetrics(d);
+        zone.querySelector('.upload-title').textContent = `✓ ${file.name} loaded · Model ready`;
+        showToast('Model trained successfully ✓', 'ok');
+      } catch (e) {
+        showToast('Upload failed: ' + e.message, 'err');
+      }
+    }
+
+    function setMetrics(d) {
+      document.getElementById('m-train').textContent = d.train_acc + '%';
+      document.getElementById('m-test').textContent = d.test_acc + '%';
+      document.getElementById('m-fraud').textContent = d.stats.fraud.toLocaleString();
+      document.getElementById('m-total').textContent = d.stats.total.toLocaleString();
+      ['m-train', 'm-test', 'm-fraud', 'm-total'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+      const pill = document.getElementById('status-pill');
+      pill.classList.add('ready');
+      document.getElementById('status-text').textContent = 'Model Ready';
+    }
+
+    function showToast(msg, type = '') {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = 'toast ' + type;
+      t.style.display = 'block';
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.style.display = 'none', 3000);
+    }
+
+    // ── Check if model already trained (on page load) ──
+    fetch('/status').then(r => r.json()).then(d => { if (d.trained) setMetrics(d); });
+  </script>
+</body>
+
+</html>
